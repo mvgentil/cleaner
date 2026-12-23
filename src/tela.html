@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="__TEMA__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cleaner</title>
+<link rel="icon" href="/icone.ico">
+<style>
+/* laranja = vai sair do disco; verde-limão = já foi limpo. Fora isso, só tons neutros. */
+:root{
+  color-scheme:light dark;
+  --fundo:light-dark(#ebebed,#0c0c0d); --folha:light-dark(#fff,#1b1b1d); --funda:light-dark(#f2f2f4,#29292c);
+  --tinta:light-dark(#161617,#f5f5f7); --suave:light-dark(#66666c,#a3a3aa); --linha:light-dark(#e4e4e7,#303034);
+  --bloco:light-dark(#1b1b1d,#2a2a2d); --vago:light-dark(#dededf,#3a3a3e);
+  --sair:light-dark(#d63a08,#ff6a3d); --botao:#d63a08; --sair-fundo:light-dark(#fff1ec,#33201a);
+  --limpo:#c8f135; --foco:light-dark(#0a62c9,#6cb0ff);
+}
+[data-tema=claro]{color-scheme:light}
+[data-tema=escuro]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:14px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif}
+h1,h2,h3,p{margin:0}
+h1,h2,.num,.grande{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+.num{white-space:nowrap;font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+[hidden]{display:none!important}
+.pagina{max-width:1180px;margin:auto;padding:22px 28px 40px}
+.barra{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.barra h1{font-size:24px;font-weight:650;line-height:1.2}
+.barra p,.leve{color:var(--suave)}
+.lado{display:flex;align-items:center;gap:10px}
+
+.bt{border:0;background:var(--folha);padding:9px 17px;border-radius:99px;font-weight:600}
+.bt:not(:disabled):hover{background:var(--funda)}
+.cartao .bt,.lista .bt,dialog .bt{background:var(--funda)}
+.bt.forte,.cartao .bt.forte,dialog .bt.forte{background:var(--botao);color:#fff}
+.bt.forte:not(:disabled):hover{background:#bb3105}
+.redondo{width:38px;height:38px;padding:0;display:grid;place-items:center;border-radius:50%}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tema,.escolha{display:flex;background:var(--folha);border-radius:99px;padding:3px}
+.tema button,.escolha button{border:0;background:none;border-radius:99px;padding:5px 13px;color:var(--suave)}
+.tema [aria-pressed=true]{background:light-dark(#1b1b1d,#4a4a4f);color:#fff}
+
+/* tela inicial */
+.grade{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.cartao{background:var(--folha);border-radius:24px;padding:22px 24px;grid-column:span 4;min-width:0}
+.cartao h2{font-size:15px;font-weight:600;letter-spacing:0}
+.c8{grid-column:span 8}
+.grande{font-size:30px;font-weight:600;line-height:1.15}
+.principal{display:flex;flex-direction:column;justify-content:space-between;gap:26px}
+.principal .grande{font-size:58px;font-weight:600;letter-spacing:-.035em;line-height:1}
+.principal .grande small{font-size:22px;letter-spacing:-.01em;color:var(--suave);font-weight:500}
+.blocos{display:flex;gap:3px;height:46px}
+.blocos i{flex:1;border-radius:4px;background:var(--vago)}
+.blocos .u{background:var(--tinta)} .blocos .s{background:var(--sair)}
+.chaves{display:flex;flex-wrap:wrap;gap:8px 30px;margin-top:14px}
+.chaves div{display:flex;flex-direction:column} .chaves span{color:var(--suave)}
+.chaves span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:3px;background:var(--cor);margin-right:7px}
+.chaves b{font-size:17px}
+.iniciar{background:var(--bloco);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:26px}
+.iniciar p{color:#b9b9c0;margin-top:6px} .iniciar .grande{margin-top:14px}
+.iniciar .botoes{display:grid;gap:9px}
+.cartao.iniciar .bt{padding:12px;background:rgb(255 255 255/.13);color:#fff}
+.cartao.iniciar .bt.forte{background:var(--botao)}
+.limpo{display:flex;flex-direction:column;justify-content:space-between;gap:16px;text-align:left}
+.limpo .grande{display:block;font-size:44px;letter-spacing:-.03em} .limpo .leve{display:block}
+.limpo h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:4px;background:var(--limpo);margin-right:8px;box-shadow:0 0 0 1px light-dark(#a9cf1f,transparent)}
+.limpo>*{width:100%}
+.ultimas{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;border-top:1px solid var(--linha);padding-top:14px}
+.ultimas span{display:flex;justify-content:space-between;gap:12px} .ultimas em{min-width:0;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--suave)}
+.unidades{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px} .unidades>*{grid-column:auto}
+.tipos{margin-top:10px}
+.tipos button{display:grid;grid-template-columns:minmax(120px,210px) 1fr 74px;align-items:center;gap:14px;width:100%;border:0;background:none;text-align:left;padding:7px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:10px}
+.tipos button:hover{background:var(--funda)}
+.tipos i{display:block;height:8px;border-radius:9px;background:var(--sair);min-width:4px}
+.tipos .num{text-align:right}
+.unidade{display:flex;align-items:center;gap:18px}
+.unidade p{color:var(--suave)}
+.anel{width:64px;height:64px;flex:none;position:relative;display:grid;place-items:center;font-size:13px}
+.anel svg{position:absolute;inset:0;stroke-width:6;transform:rotate(-90deg)} .anel circle:first-child{stroke:var(--vago)} .anel circle+circle{stroke:var(--tinta)}
+.comoBotao{border:0;text-align:left;width:100%} .comoBotao:hover{background:var(--funda)}
+
+.alerta .anel{color:var(--sair)}
+.sinal{color:var(--sair)!important;font-weight:600}
+.item .bt.risco{align-self:start;color:var(--sair);padding:6px 14px}
+code{display:block;font:12px/1.5 Consolas,monospace;background:var(--funda);border-radius:10px;padding:8px 11px;margin:7px 0 4px;overflow-wrap:anywhere;max-height:90px;overflow:auto}
+
+/* varredura */
+.corpo{display:grid;grid-template-columns:236px minmax(0,1fr);gap:18px;padding-bottom:90px}
+nav{position:sticky;top:16px;align-self:start}
+nav button{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 13px;border:0;background:none;text-align:left;border-radius:12px}
+nav button:hover{background:var(--funda)}
+nav button[aria-pressed=true]{background:var(--folha);font-weight:600}
+nav hr{border:0;border-top:1px solid var(--linha);margin:8px 13px}
+nav .num{font-weight:500}
+.lista{background:var(--folha);border-radius:24px;min-width:0;overflow:hidden}
+.lista-topo{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 24px 14px}
+.lista-topo h2{font-size:19px;font-weight:600}
+.item{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:16px;padding:15px 24px;border-top:1px solid var(--linha)}
+.item.vai{background:var(--sair-fundo)}
+.item>.num{font-size:17px}
+.item h3{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.item p{color:var(--suave);max-width:75ch}
+.caminho{overflow-wrap:anywhere;font-size:12.5px}
+.link{border:0;background:none;padding:0;text-decoration:underline;text-underline-offset:3px;font-size:12.5px;color:var(--tinta)}
+details{font-size:12.5px;color:var(--suave);margin-top:4px} details ul{max-height:220px;overflow:auto;padding-left:18px;overflow-wrap:anywhere}
+summary{cursor:pointer}
+.escolha{align-self:start;background:var(--funda)} .item.vai .escolha{background:var(--folha)}
+.escolha .ex[aria-pressed=true]{background:var(--botao);color:#fff;font-weight:600}
+.escolha .ma[aria-pressed=true]{background:var(--tinta);color:var(--folha);font-weight:600}
+.vazio{padding:50px 24px;max-width:62ch} .vazio h2{font-size:21px;margin-bottom:6px} .vazio p{color:var(--suave)}
+.andando{padding:54px 24px} .andando .grande{font-size:46px;letter-spacing:-.03em} .andando p{color:var(--suave);margin-top:6px}
+.trilho{height:8px;border-radius:9px;background:var(--vago);overflow:hidden;margin:26px 0 4px;max-width:520px}
+.trilho i{display:block;height:100%;width:30%;border-radius:9px;background:var(--sair);animation:vai 1.6s ease-in-out infinite alternate}
+.trilho i.fixo{animation:none;transition:width .3s}
+@keyframes vai{to{transform:translateX(234%)}}
+.recado{margin-bottom:14px;padding:14px 20px;background:var(--folha);border-radius:18px}
+.recado.ruim{background:var(--sair-fundo)} .recado ul{margin:6px 0 0;padding-left:20px}
+.total{padding:4px 24px 20px} .total .grande{font-size:44px;letter-spacing:-.03em} .total p{margin-top:6px;color:var(--suave);max-width:70ch}
+.dia{display:flex;justify-content:space-between;align-items:center;padding:10px 24px;background:var(--funda);font-size:14px;font-weight:600}
+.painel{padding:4px 24px 18px} .painel p{margin:0 0 10px;color:var(--suave);max-width:75ch}
+.painel b{color:var(--tinta)} .painel ol{padding-left:22px;max-width:75ch} .dia+.painel{padding-top:14px}
+pre{background:var(--funda);color:var(--tinta);padding:12px;border-radius:12px;overflow:auto;user-select:all;font:12.5px/1.5 Consolas,monospace}
+.pe{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:min(760px,calc(100vw - 32px));background:var(--bloco);color:#fff;border-radius:26px;padding:10px 10px 10px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:0 10px 34px rgb(0 0 0/.28)}
+.pe div{margin-right:auto} .pe .num{font-size:16px} .pe p{color:#b9b9c0;font-size:12.5px}
+.pe .bt{background:rgb(255 255 255/.13)} .pe .bt.forte{background:var(--botao)}
+dialog{width:min(620px,94vw);max-height:88vh;border:0;border-radius:26px;background:var(--folha);color:var(--tinta);padding:26px}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h2{font-size:21px;margin-bottom:4px} dialog h3{margin:18px 0 2px;font-size:15px}
+dialog ul{margin:8px 0;padding:0 14px;list-style:none;max-height:26vh;overflow:auto;background:var(--funda);border-radius:14px}
+dialog li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;overflow-wrap:anywhere} dialog li+li{border-top:1px solid var(--linha)}
+dialog p,dialog small{color:var(--suave)} dialog label{display:flex;gap:10px;margin:14px 0 0;accent-color:var(--botao)}
+.acoes{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.fim{max-width:60ch;margin:18vh auto;padding:0 24px}
+@media(max-width:860px){
+  .cartao,.c8{grid-column:span 12}.pagina{padding:18px 16px 30px}
+  .corpo{grid-template-columns:minmax(0,1fr);padding-bottom:140px}
+  nav{position:static;display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}nav hr{display:none}
+  .item{grid-template-columns:minmax(0,1fr) auto;padding:15px 18px}.item>.info{grid-column:1/-1;grid-row:2}
+  .principal .grande{font-size:44px}.tipos button{grid-template-columns:minmax(0,1fr) 60px 70px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:4s!important}}
+</style>
+</head>
+<body>
+<div class="pagina" id="inicio" hidden>
+  <header class="barra"><h1>Cleaner</h1>
+    <div class="lado"><div class="tema" role="group" aria-label="Aparência"><button data-tema-para="auto">Automático</button><button data-tema-para="claro">Claro</button><button data-tema-para="escuro">Escuro</button></div>
+    <button class="bt" data-encerrar>Encerrar</button></div></header>
+  <div class="recados" aria-live="polite"></div>
+  <main class="grade" id="grade"></main>
+</div>
+<div class="pagina" id="varredura" hidden>
+  <header class="barra">
+    <div class="lado"><button class="bt redondo" id="voltar" aria-label="Voltar ao início" title="Voltar ao início"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M12 4 6 10l6 6"/></svg></button>
+    <div><h1 id="titulo"></h1><p id="sub"></p></div></div>
+    <button class="bt" data-varrer id="varrer">Varrer de novo</button>
+  </header>
+  <div class="recados" aria-live="polite"></div>
+  <div class="corpo"><nav id="nav" aria-label="Tipos de arquivo"></nav><main class="lista" id="lista"></main></div>
+</div>
+<footer class="pe" id="pe" hidden>
+  <div><span class="num" id="soma"></span><p id="depois"></p></div>
+  <button class="bt" id="limpar">Desmarcar tudo</button>
+  <button class="bt forte" id="revisar">Revisar e excluir</button>
+</footer>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<script>
+const TOKEN="__TOKEN__", $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const tam=b=>{const u=["B","KB","MB","GB","TB"];let i=0;while(b>=1024&&i<4){b/=1024;i++}
+  return b.toLocaleString("pt-BR",{maximumFractionDigits:i<3||b>=100?0:1})+" "+u[i]};
+const n=x=>x.toLocaleString("pt-BR"), soma=l=>l.reduce((a,i)=>a+i.tamanho,0);
+let E=null, aba="tudo", vao=new Set(), falha="", limite=200, relogio, H=null, tela="inicio";
+
+async function api(rota,corpo){
+  const r=await fetch("/api/"+rota,{method:corpo?"POST":"GET",headers:{"X-Token":TOKEN},body:corpo&&JSON.stringify(corpo)})
+    .catch(()=>{throw Error("O Cleaner foi encerrado. Feche a janela e abra de novo.")});
+  const j=await r.json(); if(!r.ok) throw Error(j.erro); return j;
+}
+async function tentar(f){try{falha="";await f()}catch(e){falha=e.message;recados()}}
+async function carregar(){
+  clearTimeout(relogio);
+  await tentar(async()=>{
+    const antes=E?.busca_id; E=await api("estado");
+    if(!E.ocupado){
+      if(antes!==E.busca_id&&antes!==undefined) vao.clear();
+      const ok=new Set(todos().filter(i=>!i.mantido).map(i=>i.id)); vao=new Set([...vao].filter(i=>ok.has(i)));
+    }
+    if(!E.ocupado) H=await api("historico");
+    if(!E.processos.quando&&!E.processos.medindo&&!E.processos.erro){await api("processos",{});E.processos.medindo=true}
+    desenhar(); if(E.ocupado||E.processos.medindo) relogio=setTimeout(carregar,700);
+  });
+}
+const todos=()=>E.itens.concat(E.docker.itens), ehD=i=>i.cat.startsWith("docker_");
+const aprovados=()=>todos().filter(i=>vao.has(i.id));
+const visiveis=()=>(aba==="mantidos"?todos():E.itens).filter(i=>aba==="mantidos"?i.mantido:!i.mantido&&(aba==="tudo"||i.cat===aba));
+
+const hora=s=>{const d=new Date(s*1000),h=new Date(),t=d.toLocaleTimeString("pt-BR",{timeStyle:"short"});
+  return (d.toDateString()===h.toDateString()?"hoje":"em "+d.toLocaleDateString("pt-BR"))+" às "+t};
+function ir(t){tela=t;desenhar();scrollTo(0,0)}
+function desenhar(){
+  $("#inicio").hidden=tela!=="inicio"; $("#varredura").hidden=tela!=="varredura";
+  document.documentElement.dataset.tema=E.tema;
+  document.querySelectorAll("[data-tema-para]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.temaPara===E.tema));
+  document.querySelectorAll("[data-encerrar]").forEach(b=>b.disabled=E.ocupado==="excluindo");
+  topo(); recados(); if(tela==="inicio") inicio(); else {navega();lista()}
+}
+function inicio(){
+  const casa=E.discos.find(d=>d.letra===E.disco.unidade[0])||{letra:E.disco.unidade[0],nome:"",...E.disco};
+  const at=E.itens.filter(i=>!i.mantido), usado=casa.total-casa.livre, sug=Math.min(soma(at),usado), N=48;
+  const nu=Math.round((usado-sug)/casa.total*N), ns=sug?Math.max(1,Math.round(sug/casa.total*N)):0;
+  const chave=(cor,nome,v)=>`<div style="--cor:var(--${cor})"><span>${nome}</span><b class="num">${tam(v)}</b></div>`;
+  let h=`<section class="cartao c8 principal"><div><h2>Disco ${casa.letra}${casa.nome?` (${esc(casa.nome)})`:""}</h2></div>
+    <p class="grande">${tam(casa.livre)} <small>livres de ${tam(casa.total)}</small></p>
+    <div><div class="blocos" aria-hidden="true">${Array.from({length:N},(_,i)=>`<i class="${i<nu?"u":i<nu+ns?"s":""}"></i>`).join("")}</div>
+    <div class="chaves">${chave("tinta","Em uso, no total",usado)}${sug?chave("sair","Desse total, pode sair",sug):""}${chave("vago","Livre",casa.livre)}</div></div></section>`;
+
+  const b=E.ocupado;
+  h+=`<section class="cartao iniciar"><div><h2>Varredura</h2>`+(
+    b==="buscando"?`<p class="grande" style="color:#fff">${n(E.busca?.lidos||0)}</p><p>arquivos lidos. Nada está sendo apagado.</p>`:
+    b==="excluindo"?`<p class="grande" style="color:#fff">${E.progresso[0]} de ${E.progresso[1]}</p><p>itens excluídos até agora.</p>`:
+    E.quando?`<p class="grande" style="color:#fff">${tam(soma(at))}</p><p>em ${n(at.length)} sugestões para revisar. Última varredura ${hora(E.quando)}.</p>`:
+    `<p>Procura na sua pasta de usuário o que pode sair. Nada é apagado sem a sua aprovação.</p>`)+
+    `</div><div class="botoes">`+(b?`<button class="bt" data-ver="">Acompanhar</button>`:
+    `<button class="bt forte" data-varrer>Iniciar varredura</button>${E.quando?`<button class="bt" data-ver="tudo">Ver último resultado</button>`:""}`)+`</div></section>`;
+
+  const feitos=H?.itens.filter(i=>i.liberado>0).length||0;
+  h+=`<button class="cartao limpo comoBotao" data-ver="historico" ${H?.itens.length?"":"disabled"}><h2>Já limpo</h2><span><span class="grande">${tam(H?.total||0)}</span>
+    <span class="leve">${feitos?`${n(feitos)} ${feitos===1?"exclusão":"exclusões"} no total.`:"O que você excluir aparece aqui."}${H?.total_docker?` Mais ${tam(H.total_docker)} dentro do Docker.`:""}</span></span>
+    ${feitos?`<span class="ultimas">${H.itens.filter(i=>i.liberado>0).slice(0,3).map(i=>`<span><em>${esc(i.titulo)}</em><span class="num">${tam(i.liberado)}</span></span>`).join("")}</span>`:""}</button>`;
+
+  const tipos=Object.entries(E.categorias).map(([c,nome])=>[c,nome,soma(at.filter(i=>i.cat===c))]).filter(x=>x[2]).sort((a,b)=>b[2]-a[2]);
+  const maior=tipos[0]?.[2]||1;
+  h+=`<section class="cartao c8"><h2>O que pode sair</h2>${tipos.length?`<div class="tipos">${tipos.slice(0,6).map(([c,nome,v])=>`<button data-ver="${c}"><span>${nome}</span><i style="width:${v/maior*100}%"></i><span class="num">${tam(v)}</span></button>`).join("")}</div>`
+    :`<p class="leve" style="margin-top:8px">${b?"A lista volta quando a tarefa terminar.":E.quando?"Nada para revisar agora.":"Faça a primeira varredura para ver as sugestões."}</p>`}</section>`;
+
+  h+=`<div class="unidades">`;
+  for(const d of E.discos.filter(d=>d!==casa)){
+    const p=(d.total-d.livre)/d.total, C=2*Math.PI*28;
+    h+=d.nuvem?`<section class="cartao unidade"><div class="anel"><svg style="position:static;transform:none;stroke-width:1.8" width="36" height="36" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.6 4.2 4.2 0 0 1 17.5 18Z"/></svg></div><div><h2>${esc(d.nome)} (${d.letra})</h2><p>Arquivos na nuvem. Usa o espaço do disco ${casa.letra}, por isso não conta como disco a mais.</p></div></section>`
+    :`<section class="cartao unidade"><div class="anel num"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" stroke-dasharray="${p*C} ${C}"/></svg>${Math.round(p*100)}%</div><div><h2>Disco ${d.letra}${d.nome?` (${esc(d.nome)})`:""}</h2><p>${tam(d.livre)} livres de ${tam(d.total)}${d.removivel?". Removível":""}</p></div></section>`;
+  }
+  const dk=E.avisos.find(a=>a.path.endsWith("docker_data.vhdx"));
+  if(dk) h+=`<button class="cartao unidade comoBotao" data-ver="docker"><span class="anel"><svg style="position:static;transform:none;stroke-width:1.8" width="36" height="36" viewBox="0 0 24 24"><path d="M12 3 4 7v10l8 4 8-4V7ZM4 7l8 4 8-4M12 11v10"/></svg></span><span><h2>Docker</h2><p>Ocupa ${tam(dk.tamanho)} no disco ${casa.letra}. Ver o que pode sair.</p></span></button>`;
+  const P=E.processos, np=P.itens.length;
+  h+=`<button class="cartao unidade comoBotao ${np?"alerta":""}" data-ver="processos"><span class="anel"><svg style="position:static;transform:none;stroke-width:1.8" width="36" height="36" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><span><h2>Processos esquecidos</h2><p>${np?`${n(np)} ${np===1?"suspeito":"suspeitos"} de estar em loop. Ver ${np===1?"qual é":"quais são"}.`:P.quando?"Nenhum programa parece preso agora.":P.erro?"Não consegui medir. Abra para tentar de novo.":"Medindo os programas abertos."}</p></span></button>`;
+  h+=`</div>`;
+  const g=$("#grade"), foco=document.activeElement?.dataset?.ver;
+  if(g.innerHTML!==h){g.innerHTML=h; if(foco!==undefined) g.querySelector(`[data-ver="${foco}"]`)?.focus()}
+}
+function topo(){
+  const ap=aprovados(), d=E.disco, ja=soma(ap.filter(i=>!ehD(i)&&i.modo!=="lixeira")), b=E.ocupado;
+  $("#titulo").textContent=b==="buscando"?"Varrendo o disco":b==="excluindo"?"Excluindo":b==="docker"?"Lendo o Docker":"Resultado da varredura";
+  $("#sub").textContent=`${tam(d.livre)} livres no disco ${d.unidade[0]}`+(E.quando&&!b?`. Última varredura ${hora(E.quando)}.`:"");
+  $("#varrer").disabled=!!b; $("#varrer").textContent=E.quando?"Varrer de novo":"Iniciar varredura";
+  $("#pe").hidden=!vao.size||!!b||tela!=="varredura";
+  $("#soma").textContent=`${n(vao.size)} ${vao.size===1?"item aprovado":"itens aprovados"}, ${tam(soma(ap))}`;
+  $("#depois").textContent=ja?`O disco ${d.unidade[0]} fica com até ${tam(d.livre+ja)} livres`:"Só libera o disco depois de esvaziar a Lixeira ou compactar o Docker";
+}
+function recados(){
+  let h=falha||E?.erro?`<div class="recado ruim">${esc(falha||E.erro)}</div>`:"";
+  const r=E?.resultado;
+  if(r&&!E.ocupado){
+    const ruins=r.itens.filter(i=>!["excluido","lixeira"].includes(i.situacao)), lix=r.itens.some(i=>i.situacao==="lixeira");
+    const soD=r.itens.every(i=>"docker" in i);
+    h+=`<div class="recado"><b>${soD?"":`${tam(r.liberado)} liberados no disco. `}${r.docker||soD?`${tam(r.docker)} liberados dentro do Docker.`:""}</b> ${r.itens.length-ruins.length} de ${r.itens.length} itens excluídos.`+
+      (lix?" O que foi para a Lixeira só libera espaço quando você esvaziar a Lixeira.":"")+
+      (r.docker?" Para esse espaço voltar ao Windows, compacte o disco do Docker (passo a passo na aba Docker).":"")+
+      (ruins.length?`<ul>${ruins.map(i=>`<li>${esc(i.titulo)}: ${esc(i.detalhe)}.</li>`).join("")}</ul>`:"")+`</div>`;
+  }
+  document.querySelectorAll(".recados").forEach(r=>r.innerHTML=h);
+}
+function navega(){
+  const b=(id,nome,l)=>`<button data-aba="${id}" aria-pressed="${aba===id}"><span>${nome}</span><span class="num">${tam(soma(l))}</span></button>`;
+  const at=E.itens.filter(i=>!i.mantido), ma=todos().filter(i=>i.mantido);
+  let h=at.length?b("tudo","Tudo",at):"";
+  for(const [c,nome] of Object.entries(E.categorias)){const l=at.filter(i=>i.cat===c); if(l.length) h+=b(c,nome,l)}
+  if(!E.ocupado) h+=`<button data-aba="docker" aria-pressed="${aba==="docker"}"><span>Docker</span><span class="num">${E.docker.lido&&!E.docker.erro?tam(soma(E.docker.itens.filter(i=>!i.mantido))):""}</span></button>`;
+  if(ma.length) h+=b("mantidos","Mantidos por você",ma);
+  if(E.avisos.length&&!E.ocupado) h+=b("avisos","Fora do alcance do app",E.avisos);
+  if(!E.ocupado) h+=`<hr><button data-aba="processos" aria-pressed="${aba==="processos"}"><span>Processos esquecidos</span><span class="num">${E.processos.itens.length||""}</span></button>`;
+  if(H?.itens.length&&!E.ocupado) h+=`<button data-aba="historico" aria-pressed="${aba==="historico"}"><span>Já limpo</span><span class="num">${tam(H.total)}</span></button>`;
+  $("#nav").innerHTML=h;
+}
+function linha(i){
+  const quando=i.ultimo?`Última alteração em ${new Date(i.ultimo*1000).toLocaleDateString("pt-BR")}. `:"";
+  const onde=i.total_paths>1?`<details data-id="${i.id}"><summary>Ver os ${n(i.total_paths)} locais</summary><ul>${i.paths.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>${i.total_paths>i.paths.length?`<p>E mais ${n(i.total_paths-i.paths.length)}. Todos ficam na mesma pasta Temp.</p>`:""}</details>`
+    :i.detalhes?.length?`<p class="caminho">${i.detalhes.map(esc).join(", ")}</p>`:i.paths.length?`<p class="caminho">${esc(i.paths[0])}</p>`:"";
+  return `<article class="item ${vao.has(i.id)?"vai":""}"><span class="num">${tam(i.tamanho)}</span>
+  <div class="info"><h3>${esc(i.titulo)}</h3><p>${esc(i.motivo)} ${esc(i.efeito)}</p>
+  ${i.manter?`<p class="caminho">A cópia que fica: ${esc(i.manter)}</p>`:""}${onde}
+  ${ehD(i)?"":`<p class="caminho">${quando}${n(i.arquivos)} ${i.arquivos===1?"arquivo":"arquivos"}. <button class="link" data-abrir="${i.id}">Abrir o local</button></p>`}</div>
+  <div class="escolha" role="group" aria-label="Decisão para ${esc(i.titulo)}">
+  <button class="ma" data-manter="${i.id}" aria-pressed="${i.mantido}">Manter</button>
+  <button class="ex" data-excluir="${i.id}" aria-pressed="${vao.has(i.id)}">Excluir</button></div></article>`;
+}
+function docker(L){
+  const D=E.docker, vazio=Math.max(0,D.arquivo-D.usado);
+  const topo=`<div class="lista-topo"><h2>Docker</h2><button class="bt" id="ler-docker">Atualizar</button></div>`;
+  if(!D.lido){L.innerHTML=topo;return}
+  if(D.erro){L.innerHTML=topo+`<div class="vazio"><h2>Não consegui ler o Docker</h2><p>${esc(D.erro)}</p></div>`;return}
+  const compactar=D.usado&&D.arquivo?`<div class="painel"><p>O Docker ocupa <b>${tam(D.arquivo)}</b> no Windows, mas por dentro usa <b>${tam(D.usado)}</b>. ${vazio>2**30?`Cerca de <b>${tam(vazio)}</b> estão vazios e só voltam para o Windows quando o disco dele é compactado.`:"O disco dele já está compacto."} O que você excluir aqui também só volta depois de compactar.</p>
+  <details data-id="compactar"><summary>Como compactar o disco do Docker</summary><ol><li>Exclua antes o que quiser nesta tela.</li><li>Feche o Docker Desktop pelo ícone perto do relógio, em “Quit Docker Desktop”.</li><li>Salve o que estiver aberto no Linux (WSL), porque ele será desligado.</li><li>Abra o PowerShell como administrador e rode:<pre>wsl --shutdown
+@'
+select vdisk file="${esc(D.disco)}"
+attach vdisk readonly
+compact vdisk
+detach vdisk
+'@ | Set-Content -Encoding Default "$env:TEMP\\compactar.txt"
+diskpart /s "$env:TEMP\\compactar.txt"</pre></li><li>Espere chegar a 100% e abra o Docker de novo.</li></ol></details></div>`:"";
+  let h="";
+  for(const [c,nome] of Object.entries(D.categorias)){
+    const l=D.itens.filter(i=>i.cat===c&&!i.mantido); if(!l.length) continue;
+    const bloco=c==="docker_imagem"&&l.some(i=>!vao.has(i.id));
+    h+=`<h3 class="dia"><span>${nome}</span><span>${bloco?`<button class="link" id="bloco-docker">Aprovar as ${l.length} imagens</button> &nbsp; `:""}<span class="num">${tam(soma(l))}</span></span></h3>`+l.map(linha).join("");
+  }
+  if(D.presos.length) h+=`<h3 class="dia"><span>Volumes presos a contêineres</span><span class="num">${tam(soma(D.presos))}</span></h3><div class="painel"><p>Podem guardar bancos de dados. Só dá para excluí-los depois de excluir os contêineres do projeto.</p>${D.presos.map(v=>`<p class="caminho"><b class="num">${tam(v.tamanho)}</b> ${esc(v.nome)}</p>`).join("")}</div>`;
+  L.innerHTML=topo+compactar+(h||`<div class="vazio"><h2>Nada para excluir no Docker</h2></div>`);
+}
+function processos(L){
+  const P=E.processos;
+  const topo=`<div class="lista-topo"><h2>Processos esquecidos</h2><button class="bt" id="medir" ${P.medindo?"disabled":""}>${P.medindo?"Medindo…":"Medir de novo"}</button></div>
+    <div class="painel"><p>Programas que estão gravando ou usando o processador sem parar. Um deles pode ser só um trabalho demorado, então confira antes de encerrar. O que roda dentro do Docker e do Linux (WSL) não aparece aqui.</p></div>`;
+  if(P.erro){L.innerHTML=topo+`<div class="vazio"><p>${esc(P.erro)}</p></div>`;return}
+  if(!P.quando){L.innerHTML=topo;return}
+  L.innerHTML=topo+(P.itens.map(i=>{
+    const dias=(Date.now()/1000-i.desde)/86400, tempo=dias>=2?`${n(Math.floor(dias))} dias`:dias*24>=2?`${n(Math.floor(dias*24))} horas`:`${n(Math.max(1,Math.round(dias*1440)))} min`;
+    const s=[];
+    if(i.sinais.includes("escrita")) s.push(`Escrevendo ${tam(i.escreve)} por segundo. Já escreveu ${tam(i.escrito)}.`);
+    if(i.sinais.includes("cpu")) s.push(`Ocupando ${i.nucleos.toLocaleString("pt-BR")} núcleo${i.nucleos>=2?"s":""} do processador sem parar. Já gastou ${n(Math.round(i.horas_cpu))} horas de processador.`);
+    return `<article class="item"><span class="num">${tempo}</span><div class="info"><h3>${esc(i.nome)}</h3><p class="sinal">${s.join(" ")}</p>
+      <p>${i.orfao?"O programa que o abriu já fechou, o que costuma indicar esquecimento.":`Aberto por ${esc(i.aberto_por)}, que ainda está rodando.`} Começou ${hora(i.desde)}.</p>
+      ${i.comando?`<code>${esc(i.comando)}</code>`:""}<p class="caminho">${i.pasta?`Pasta: ${esc(i.pasta)}. `:""}Processo ${i.pid}, ${esc(i.arquivo)}</p></div>
+      <button class="bt risco" data-matar="${i.pid}" data-criado="${i.criado}">Encerrar</button></article>`}).join("")
+    ||`<div class="vazio"><h2>Nenhum programa parece preso</h2><p>Olhei ${n(P.vistos)} processos ${hora(P.quando)}. A medição vale para aquele momento, então meça de novo se o disco começar a encher sozinho.</p></div>`);
+}
+function matar(pid,criado){
+  const i=E.processos.itens.find(x=>x.pid===pid&&x.criado===criado), D=$("#dlg"); if(!i) return;
+  D.innerHTML=`<h2 id="dlg-t">Encerrar ${esc(i.nome)}?</h2><p>O que ele estiver fazendo para na hora, e trabalho não salvo se perde. Nenhum arquivo é apagado.</p>
+  <code>${esc(i.comando||i.exe)}</code><p>Processo ${i.pid}${i.pasta?`, na pasta ${esc(i.pasta)}`:""}</p>
+  <div class="acoes"><button class="bt" id="nao" autofocus>Voltar</button><button class="bt forte" id="sim">Encerrar processo</button></div>`;
+  D.showModal(); $("#nao").onclick=()=>D.close();
+  $("#sim").onclick=()=>{D.close();tentar(async()=>{await api("encerrar-processo",{pid,criado});await carregar()})};
+}
+const SIT={encerrado:"Processo encerrado",excluido:"Apagado de vez",lixeira:"Enviado para a Lixeira",parcial:"Apagado em parte",recusado:"Não apagado",erro:"Não apagado"};
+function historico(L){
+  const dias={}; H.itens.forEach(i=>(dias[i.quando.slice(0,10)]??=[]).push(i));
+  const data=d=>d.split("-").reverse().join("/"), feitos=H.itens.filter(i=>i.liberado>0).length;
+  L.innerHTML=`<div class="lista-topo"><h2>Já limpo</h2></div><div class="total"><h2 class="grande">${tam(H.total)} limpos</h2>${H.total_docker?`<p><b>Mais ${tam(H.total_docker)} dentro do Docker</b>, que só voltam ao Windows quando o disco dele é compactado.</p>`:""}<p>${n(feitos)} ${feitos===1?"exclusão":"exclusões"} desde ${data(H.itens.at(-1).quando.slice(0,10))}. O que foi para a Lixeira só entra no total quando você a esvazia pelo Cleaner.</p></div>`+
+    Object.entries(dias).map(([d,l])=>`<h3 class="dia"><span>${data(d)}</span><span class="num">${tam(l.reduce((a,i)=>a+(i.docker?0:i.liberado),0))}</span></h3>`+
+    l.map(i=>`<article class="item"><span class="num">${i.processo?"":tam(i.liberado)}</span><div class="info"><h3>${i.docker?"Docker: ":""}${esc(i.titulo)}</h3><p>${SIT[i.situacao]||""} às ${i.quando.slice(11,16)}${i.liberado||i.processo?"":`, item de ${tam(i.tamanho)}`}${i.detalhe?`: ${esc(i.detalhe)}`:""}.</p>${i.local?`<p class="caminho">${esc(i.local)}${i.locais>1?` e mais ${n(i.locais-1)}`:""}</p>`:""}</div></article>`).join("")).join("");
+}
+function encerrar(){
+  const ir=()=>tentar(async()=>{await api("encerrar",{});clearTimeout(relogio);
+    document.body.innerHTML=`<div class="fim"><h1>Cleaner encerrado</h1><p>Para usar de novo, abra o Cleaner pela área de trabalho.</p></div>`;window.close()});
+  if(!vao.size&&!E?.ocupado) return ir();
+  const D=$("#dlg");
+  D.innerHTML=`<h2 id="dlg-t">Encerrar o Cleaner?</h2><p>${E.ocupado?"A leitura em andamento será interrompida.":`Você marcou ${n(vao.size)} ${vao.size===1?"item":"itens"} para excluir e ainda não confirmou. Nada será apagado e a marcação se perde.`}</p>
+  <div class="acoes"><button class="bt" id="nao" autofocus>Voltar</button><button class="bt forte" id="sim">Encerrar</button></div>`;
+  D.showModal(); $("#nao").onclick=()=>D.close(); $("#sim").onclick=()=>{D.close();ir()};
+}
+function lista(){
+  const L=$("#lista"), abertos=[...L.querySelectorAll("details[open]")].map(d=>d.dataset.id);
+  if(E.ocupado){
+    const p=E.progresso, b=E.busca;
+    const [num,txt]=E.ocupado==="buscando"?[b?tam(b.bytes):"Quase lá",b?`${n(b.lidos)} arquivos lidos. ${b.etapa}.`:"Organizando as sugestões."]
+      :E.ocupado==="docker"?["Docker","Só leitura. Leva alguns segundos."]
+      :[`${p[0]} de ${p[1]}`,"Só o que você aprovou. Cada item é conferido de novo antes de sair."];
+    // monta uma vez e depois só troca os números, para a barra não recomeçar
+    if(L.querySelector(".andando")?.dataset.tipo!==E.ocupado) L.innerHTML=`<div class="andando" data-tipo="${E.ocupado}"><span class="grande"></span><p class="txt"></p><div class="trilho"><i class="${E.ocupado==="excluindo"?"fixo":""}"></i></div>${E.ocupado==="buscando"?`<p>Leva um ou dois minutos. Nada está sendo apagado, e você pode voltar ao início enquanto isso.</p>`:""}</div>`;
+    L.querySelector(".grande").textContent=num; L.querySelector(".txt").textContent=txt;
+    if(E.ocupado==="excluindo") L.querySelector(".trilho i").style.width=p[0]/p[1]*100+"%";
+    return}
+  if(aba==="processos") return processos(L);
+  if(aba==="docker"){docker(L);L.querySelectorAll("details").forEach(d=>d.open=abertos.includes(d.dataset.id));return}
+  if(aba==="historico"){if(H?.itens.length) return historico(L); aba="tudo"}
+  if(aba==="avisos"){L.innerHTML=`<div class="lista-topo"><h2>Fora do alcance do app</h2></div>`+E.avisos.map(a=>`<article class="item"><span class="num">${tam(a.tamanho)}</span><div class="info"><h3>${esc(a.nome)}</h3><p>${esc(a.texto)}</p><p class="caminho">${esc(a.path)}</p></div></article>`).join("");return}
+  if(!E.quando){L.innerHTML=`<div class="vazio"><h2>Nenhuma varredura feita ainda</h2><p>A varredura só lê a sua pasta de usuário e a Lixeira. Nada é apagado sem a sua aprovação.</p></div>`;return}
+  const l=visiveis();
+  if(!l.length){if(aba!=="tudo"){aba="tudo";navega();return lista()} L.innerHTML=`<div class="vazio"><h2>Nada para decidir aqui</h2><p>Faça outra varredura quando o disco voltar a encher.</p></div>`;return}
+  const nome=aba==="tudo"?"Sugestões, das maiores para as menores":aba==="mantidos"?"Mantidos por você":E.categorias[aba];
+  // aprovar em bloco só dentro de uma categoria que dá para recriar
+  const bloco=["cache","temp","projetos"].includes(aba)&&l.some(i=>!vao.has(i.id));
+  L.innerHTML=`<div class="lista-topo"><h2>${nome}</h2>${bloco?`<button class="bt" id="bloco">Aprovar os ${l.length} desta lista</button>`:""}</div>`+
+    l.slice(0,limite).map(linha).join("")+(l.length>limite?`<div class="vazio"><button class="bt" id="mais">Mostrar mais ${n(l.length-limite)}</button></div>`:"");
+  L.querySelectorAll("details").forEach(d=>d.open=abertos.includes(d.dataset.id));
+}
+function revisar(){
+  const l=aprovados(), dk=l.filter(ehD), pes=l.filter(i=>i.modo==="lixeira"), def=l.filter(i=>i.modo!=="lixeira"&&!ehD(i)), D=$("#dlg");
+  const ul=x=>`<ul tabindex="0">${x.map(i=>`<li><span>${esc(i.titulo)}<br><small>${esc(i.cat==="docker_volume"?i.efeito:i.detalhes?.length?i.detalhes.join(", "):i.total_paths===1?i.paths[0]:i.motivo)}</small></span><span class="num">${tam(i.tamanho)}</span></li>`).join("")}</ul>`;
+  D.innerHTML=`<h2 id="dlg-t">Excluir ${n(l.length)} ${l.length===1?"item":"itens"}, ${tam(soma(l))}?</h2>
+  ${def.length?`<h3>Apagar de vez</h3><p>Não dá para desfazer. Libera espaço na hora.</p>${ul(def)}`:""}
+  ${dk.length?`<h3>Apagar do Docker</h3><p>Não dá para desfazer. O espaço volta ao Windows depois de compactar o disco do Docker.</p>${ul(dk)}`:""}
+  ${pes.length?`<h3 id="pes-t">Enviar para a Lixeira</h3><p id="pes-p">Dá para restaurar. O espaço só é liberado ao esvaziar a Lixeira.</p>${ul(pes)}
+  <label><input type="checkbox" id="vez"> <span>Apagar estes também de vez, sem passar pela Lixeira</span></label>`:""}
+  <div class="acoes"><button class="bt" id="nao" autofocus>Voltar</button><button class="bt forte" id="sim">Excluir ${n(l.length)} ${l.length===1?"item":"itens"}</button></div>`;
+  D.showModal();
+  $("#vez")?.addEventListener("change",e=>{const v=e.target.checked;$("#pes-t").textContent=v?"Apagar de vez também":"Enviar para a Lixeira";
+    $("#pes-p").textContent=v?"Não dá para desfazer. Libera espaço na hora.":"Dá para restaurar. O espaço só é liberado ao esvaziar a Lixeira."});
+  $("#nao").onclick=()=>D.close();
+  $("#sim").onclick=()=>{const definitivo=!!$("#vez")?.checked;D.close();
+    tentar(async()=>{await api("excluir",{busca_id:E.busca_id,aprovados:Object.fromEntries(l.map(i=>[i.id,i.tamanho])),definitivo});vao.clear();await carregar()})};
+}
+const lerDocker=()=>tentar(async()=>{await api("docker",{});await carregar()});
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("button"); if(!b||!E) return; const d=b.dataset;
+  if(d.aba){aba=d.aba;limite=200;navega();lista();$(`[data-aba=${aba}]`)?.focus(); if(aba==="docker"&&!E.docker.lido&&!E.ocupado) lerDocker()}
+  else if(d.abrir) tentar(()=>api("abrir",{id:d.abrir}));
+  else if(d.excluir||d.manter){
+    const id=d.excluir||d.manter, i=todos().find(x=>x.id===id), tipo=d.excluir?"excluir":"manter";
+    const manter=tipo==="manter"?!i.mantido:false;
+    tentar(async()=>{
+      if(manter!==i.mantido){await api("manter",{id,valor:manter});i.mantido=manter}
+      if(tipo==="excluir"&&!vao.has(id)) vao.add(id); else vao.delete(id);
+      topo();navega();lista();$(`[data-${tipo}="${id}"]`)?.focus();
+    });
+  }
+  else if(d.matar) matar(+d.matar,d.criado);
+  else if(b.id==="medir") tentar(async()=>{await api("processos",{});await carregar()});
+  else if(b.id==="ler-docker") lerDocker();
+  else if(b.id==="bloco-docker"){E.docker.itens.filter(i=>i.cat==="docker_imagem"&&!i.mantido).forEach(i=>vao.add(i.id));topo();lista()}
+  else if(b.id==="bloco"){visiveis().forEach(i=>vao.add(i.id));topo();lista()}
+  else if(b.id==="mais"){limite+=200;lista()}
+  else if(b.id==="limpar"){vao.clear();topo();lista()}
+  else if(b.id==="revisar") revisar();
+  else if("encerrar" in d) encerrar();
+  else if(b.id==="voltar") ir("inicio");
+  else if(d.temaPara) tentar(async()=>{await api("tema",{tema:d.temaPara});E.tema=d.temaPara;desenhar()});
+  else if("ver" in d){if(d.ver) aba=d.ver; limite=200; ir("varredura"); if(aba==="docker"&&!E.docker.lido&&!E.ocupado) lerDocker()}
+  else if("varrer" in d) tentar(async()=>{await api("buscar",{});vao.clear();aba="tudo";tela="varredura";scrollTo(0,0);await carregar()});
+});
+carregar();
+</script>
+</body>
+</html>
