@@ -85,3 +85,7 @@ No modo `--sem-janela` o app é o de verdade: ele lê o seu disco e exclui o que
 | `assets/icone.ico` | Ícone |
 | `scripts/gerar_exe.ps1` | Geração do `Cleaner.exe` |
 | `scripts/testes.py` | Testes automáticos |
+
+## Licença
+
+[MIT](LICENSE). Você pode usar, modificar e distribuir. O programa é oferecido sem garantia.
