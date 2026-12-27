@@ -102,7 +102,7 @@ nav .num{font-weight:500}
 .item.vai{background:var(--sair-fundo)}
 .item>.num{font-size:17px}
 .item h3{font-size:14px;font-weight:600;overflow-wrap:anywhere}
-.item p{color:var(--suave);max-width:75ch}
+.item p{color:var(--suave);max-width:75ch;overflow-wrap:anywhere}
 .caminho{overflow-wrap:anywhere;font-size:12.5px}
 .link{border:0;background:none;padding:0;text-decoration:underline;text-underline-offset:3px;font-size:12.5px;color:var(--tinta)}
 details{font-size:12.5px;color:var(--suave);margin-top:4px} details ul{max-height:220px;overflow:auto;padding-left:18px;overflow-wrap:anywhere}
@@ -110,6 +110,9 @@ summary{cursor:pointer}
 .escolha{align-self:start;background:var(--funda)} .item.vai .escolha{background:var(--folha)}
 .escolha .ex[aria-pressed=true]{background:var(--botao);color:#fff;font-weight:600}
 .escolha .ma[aria-pressed=true]{background:var(--tinta);color:var(--folha);font-weight:600}
+.repo{flex-wrap:wrap;gap:4px 14px} .repo small{display:block;font-weight:400;color:var(--suave);overflow-wrap:anywhere}
+.item .etiqueta{align-self:start;color:var(--suave);padding:5px 0}
+.filtro{font:inherit;color:inherit;background:var(--funda);border:0;border-radius:99px;padding:9px 17px;width:min(260px,100%)} .filtro::placeholder{color:var(--suave)}
 .vazio{padding:50px 24px;max-width:62ch} .vazio h2{font-size:21px;margin-bottom:6px} .vazio p{color:var(--suave)}
 .andando{padding:54px 24px} .andando .grande{font-size:46px;letter-spacing:-.03em} .andando p{color:var(--suave);margin-top:6px}
 .trilho{height:8px;border-radius:9px;background:var(--vago);overflow:hidden;margin:26px 0 4px;max-width:520px}
@@ -174,6 +177,7 @@ const tam=b=>{const u=["B","KB","MB","GB","TB"];let i=0;while(b>=1024&&i<4){b/=1
   return b.toLocaleString("pt-BR",{maximumFractionDigits:i<3||b>=100?0:1})+" "+u[i]};
 const n=x=>x.toLocaleString("pt-BR"), soma=l=>l.reduce((a,i)=>a+i.tamanho,0);
 let E=null, aba="tudo", vao=new Set(), falha="", limite=200, relogio, H=null, tela="inicio";
+let br=new Set(), filtro="";  // branches aprovadas e texto do filtro
 
 async function api(rota,corpo){
   const r=await fetch("/api/"+rota,{method:corpo?"POST":"GET",headers:{"X-Token":TOKEN},body:corpo&&JSON.stringify(corpo)})
@@ -188,6 +192,7 @@ async function carregar(){
     if(!E.ocupado){
       if(antes!==E.busca_id&&antes!==undefined) vao.clear();
       const ok=new Set(todos().filter(i=>!i.mantido).map(i=>i.id)); vao=new Set([...vao].filter(i=>ok.has(i)));
+      const okB=new Set(ramos().map(b=>b.id)); br=new Set([...br].filter(i=>okB.has(i)));
     }
     if(!E.ocupado) H=await api("historico");
     if(!E.processos.quando&&!E.processos.medindo&&!E.processos.erro){await api("processos",{});E.processos.medindo=true}
@@ -195,6 +200,7 @@ async function carregar(){
   });
 }
 const todos=()=>E.itens.concat(E.docker.itens), ehD=i=>i.cat.startsWith("docker_");
+const ramos=()=>E.git.repos.flatMap(r=>r.branches.filter(b=>!b.presa).map(b=>({...b,repo:r})));
 const aprovados=()=>todos().filter(i=>vao.has(i.id));
 const visiveis=()=>(aba==="mantidos"?todos():E.itens).filter(i=>aba==="mantidos"?i.mantido:!i.mantido&&(aba==="tudo"||i.cat===aba));
 
@@ -245,6 +251,8 @@ function inicio(){
   }
   const dk=E.avisos.find(a=>a.path.endsWith("docker_data.vhdx"));
   if(dk) h+=`<button class="cartao unidade comoBotao" data-ver="docker"><span class="anel"><svg style="position:static;transform:none;stroke-width:1.8" width="36" height="36" viewBox="0 0 24 24"><path d="M12 3 4 7v10l8 4 8-4V7ZM4 7l8 4 8-4M12 11v10"/></svg></span><span><h2>Docker</h2><p>Ocupa ${tam(dk.tamanho)} no disco ${casa.letra}. Ver o que pode sair.</p></span></button>`;
+  const G=E.git, nb=ramos().length;
+  h+=`<button class="cartao unidade comoBotao" data-ver="git"><span class="anel"><svg style="position:static;transform:none;stroke-width:1.8" width="36" height="36" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-11 6.5"/></svg></span><span><h2>Branches do Git</h2><p>${G.lido&&!G.erro&&!b?`${n(nb)} ${nb===1?"branch que pode":"branches que podem"} sair, em ${n(G.repos.length)} ${G.repos.length===1?"repositório":"repositórios"}.`:"Procura seus repositórios e mostra as branches locais."}</p></span></button>`;
   const P=E.processos, np=P.itens.length;
   h+=`<button class="cartao unidade comoBotao ${np?"alerta":""}" data-ver="processos"><span class="anel"><svg style="position:static;transform:none;stroke-width:1.8" width="36" height="36" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><span><h2>Processos esquecidos</h2><p>${np?`${n(np)} ${np===1?"suspeito":"suspeitos"} de estar em loop. Ver ${np===1?"qual é":"quais são"}.`:P.quando?"Nenhum programa parece preso agora.":P.erro?"Não consegui medir. Abra para tentar de novo.":"Medindo os programas abertos."}</p></span></button>`;
   h+=`</div>`;
@@ -253,17 +261,22 @@ function inicio(){
 }
 function topo(){
   const ap=aprovados(), d=E.disco, ja=soma(ap.filter(i=>!ehD(i)&&i.modo!=="lixeira")), b=E.ocupado;
-  $("#titulo").textContent=b==="buscando"?"Varrendo o disco":b==="excluindo"?"Excluindo":b==="docker"?"Lendo o Docker":"Resultado da varredura";
+  $("#titulo").textContent=b==="buscando"?"Varrendo o disco":b==="excluindo"?"Excluindo":b==="docker"?"Lendo o Docker":b==="git"?"Procurando repositórios":"Resultado da varredura";
   $("#sub").textContent=`${tam(d.livre)} livres no disco ${d.unidade[0]}`+(E.quando&&!b?`. Última varredura ${hora(E.quando)}.`:"");
   $("#varrer").disabled=!!b; $("#varrer").textContent=E.quando?"Varrer de novo":"Iniciar varredura";
-  $("#pe").hidden=!vao.size||!!b||tela!=="varredura";
+  const git=aba==="git";  // a aba de branches tem a própria aprovação
+  $("#pe").hidden=!(git?br:vao).size||!!b||tela!=="varredura";
+  if(git){$("#soma").textContent=`${n(br.size)} ${br.size===1?"branch aprovada":"branches aprovadas"}`;$("#depois").textContent="Só as cópias locais. O servidor não muda.";return}
   $("#soma").textContent=`${n(vao.size)} ${vao.size===1?"item aprovado":"itens aprovados"}, ${tam(soma(ap))}`;
   $("#depois").textContent=ja?`O disco ${d.unidade[0]} fica com até ${tam(d.livre+ja)} livres`:"Só libera o disco depois de esvaziar a Lixeira ou compactar o Docker";
 }
 function recados(){
   let h=falha||E?.erro?`<div class="recado ruim">${esc(falha||E.erro)}</div>`:"";
   const r=E?.resultado;
-  if(r&&!E.ocupado){
+  if(r?.git&&!E.ocupado){
+    const ruins=r.itens.filter(i=>i.situacao!=="excluido"), ok=r.itens.length-ruins.length;
+    h+=`<div class="recado"><b>${n(ok)} de ${n(r.itens.length)} branches excluídas.</b>${ok?" O comando para recriar cada uma está em Já limpo.":""}${ruins.length?`<ul>${ruins.map(i=>`<li>${esc(i.titulo)}: ${esc(i.detalhe)}.</li>`).join("")}</ul>`:""}</div>`;
+  } else if(r&&!E.ocupado){
     const ruins=r.itens.filter(i=>!["excluido","lixeira"].includes(i.situacao)), lix=r.itens.some(i=>i.situacao==="lixeira");
     const soD=r.itens.every(i=>"docker" in i);
     h+=`<div class="recado"><b>${soD?"":`${tam(r.liberado)} liberados no disco. `}${r.docker||soD?`${tam(r.docker)} liberados dentro do Docker.`:""}</b> ${r.itens.length-ruins.length} de ${r.itens.length} itens excluídos.`+
@@ -279,6 +292,7 @@ function navega(){
   let h=at.length?b("tudo","Tudo",at):"";
   for(const [c,nome] of Object.entries(E.categorias)){const l=at.filter(i=>i.cat===c); if(l.length) h+=b(c,nome,l)}
   if(!E.ocupado) h+=`<button data-aba="docker" aria-pressed="${aba==="docker"}"><span>Docker</span><span class="num">${E.docker.lido&&!E.docker.erro?tam(soma(E.docker.itens.filter(i=>!i.mantido))):""}</span></button>`;
+  if(!E.ocupado) h+=`<button data-aba="git" aria-pressed="${aba==="git"}"><span>Branches do Git</span><span class="num">${E.git.lido&&!E.git.erro?n(ramos().length):""}</span></button>`;
   if(ma.length) h+=b("mantidos","Mantidos por você",ma);
   if(E.avisos.length&&!E.ocupado) h+=b("avisos","Fora do alcance do app",E.avisos);
   if(!E.ocupado) h+=`<hr><button data-aba="processos" aria-pressed="${aba==="processos"}"><span>Processos esquecidos</span><span class="num">${E.processos.itens.length||""}</span></button>`;
@@ -320,6 +334,55 @@ diskpart /s "$env:TEMP\\compactar.txt"</pre></li><li>Espere chegar a 100% e abra
   if(D.presos.length) h+=`<h3 class="dia"><span>Volumes presos a contêineres</span><span class="num">${tam(soma(D.presos))}</span></h3><div class="painel"><p>Podem guardar bancos de dados. Só dá para excluí-los depois de excluir os contêineres do projeto.</p>${D.presos.map(v=>`<p class="caminho"><b class="num">${tam(v.tamanho)}</b> ${esc(v.nome)}</p>`).join("")}</div>`;
   L.innerHTML=topo+compactar+(h||`<div class="vazio"><h2>Nada para excluir no Docker</h2></div>`);
 }
+const idade=t=>{const d=Math.floor((Date.now()/1000-t)/86400),f=(x,u,p)=>`${n(x)} ${x===1?u:p}`;
+  return d<1?"hoje":d<60?f(d,"dia","dias"):d<730?`${n(Math.floor(d/30))} meses`:`${n(Math.floor(d/365))} anos`};
+function ramo(b,r){
+  const com=x=>`${n(x)} ${x===1?"commit":"commits"}`;
+  const [classe,txt]=b.presa==="atual"?["","É a branch aberta agora nesta pasta."]:b.presa==="worktree"?["",`Está aberta em outra pasta: ${esc(b.worktree)}`]
+    :b.presa==="principal"?["","É a branch principal do repositório."]
+    :b.incorporada?["",`Já incorporada em ${esc(r.principal)}. Nada se perde.`]
+    :b.so_aqui?["sinal",`${com(b.so_aqui)} ${b.so_aqui===1?"existe":"existem"} só nas branches deste computador e ${b.so_aqui===1?"pode":"podem"} se perder.`]
+    :["","Os commits dela continuam em uma branch remota ou tag."];
+  return `<article class="item ${br.has(b.id)?"vai":""}"><span class="num" title="Desde o último commit">${idade(b.quando)}</span>
+  <div class="info"><h3>${esc(b.nome)}</h3><p class="${classe}">${txt}</p>
+  ${b.remota_sumiu?`<p>A branch remota dela já foi excluída, o que costuma acontecer depois de um merge.</p>`:""}
+  <p class="caminho">Último commit em ${new Date(b.quando*1000).toLocaleDateString("pt-BR")}: ${esc(b.assunto)}</p></div>
+  ${b.presa?`<span class="etiqueta">${b.presa==="principal"?"Principal":"Em uso"}</span>`:`<div class="escolha"><button class="ex" data-ramo="${b.id}" aria-pressed="${br.has(b.id)}" aria-label="Excluir ${esc(b.nome)}">Excluir</button></div>`}</article>`;
+}
+function reposHtml(){
+  const f=filtro.trim().toLowerCase(), livres=r=>r.branches.some(b=>!b.presa);
+  const l=E.git.repos.map(r=>({...r,branches:!f||r.path.toLowerCase().includes(f)?r.branches:r.branches.filter(b=>b.nome.toLowerCase().includes(f))}))
+    .filter(r=>!f||r.branches.length||r.path.toLowerCase().includes(f));
+  if(!l.length) return `<div class="vazio"><h2>${f?"Nada com esse nome":"Nenhum repositório encontrado"}</h2><p>${f?"Procure por outra branch ou pasta.":"Olhei a sua pasta de usuário, sem o OneDrive."}</p></div>`;
+  const bloco=r=>{
+    const seg=r.branches.filter(b=>!b.presa&&b.incorporada&&!br.has(b.id)).length;
+    return `<h3 class="dia repo"><span>${esc(r.nome)}<small>${esc(r.path)}</small></span>${seg?`<button class="link" data-repo="${esc(r.path)}">Aprovar ${seg===1?"a já incorporada":`as ${n(seg)} já incorporadas`}</button>`:""}</h3>`+
+      (r.erro?`<div class="painel"><p>Não consegui ler: ${esc(r.erro)}</p></div>`:r.branches.map(b=>ramo(b,r)).join("")||`<div class="painel"><p>Ainda não tem commits.</p></div>`)};
+  const sem=l.filter(r=>!livres(r));
+  return l.filter(livres).map(bloco).join("")+(sem.length?`<details class="painel" data-id="sem-ramos" style="padding-top:14px"><summary>${n(sem.length)} ${sem.length===1?"repositório":"repositórios"} sem branches para excluir</summary></details><div id="sem-ramos" hidden>${sem.map(bloco).join("")}</div>`:"");
+}
+function ligarRepos(aberto){
+  const d=$("#repos details"); if(!d) return;
+  d.ontoggle=()=>{$("#sem-ramos").hidden=!d.open}; d.open=aberto; $("#sem-ramos").hidden=!aberto;
+}
+function git(L,aberto){
+  const G=E.git, topo=`<div class="lista-topo"><h2>Branches do Git</h2><div class="lado">${G.lido&&!G.erro?`<input class="filtro" id="filtro" type="search" placeholder="Filtrar branch ou pasta" aria-label="Filtrar branch ou pasta" value="${esc(filtro)}">`:""}<button class="bt" id="ler-git">Atualizar</button></div></div>`;
+  if(!G.lido){L.innerHTML=topo;return}
+  if(G.erro){L.innerHTML=topo+`<div class="vazio"><h2>Não consegui ler as branches</h2><p>${esc(G.erro)}</p></div>`;return}
+  L.innerHTML=topo+`<div class="painel"><p>Só as branches locais são excluídas, as do servidor ficam. A comparação usa a última vez que você sincronizou cada repositório.</p></div><div id="repos">${reposHtml()}</div>`;
+  ligarRepos(aberto);
+}
+function revisarRamos(){
+  const l=ramos().filter(b=>br.has(b.id)), risco=l.filter(b=>b.so_aqui), seg=l.filter(b=>!b.so_aqui), D=$("#dlg");
+  const ul=x=>`<ul tabindex="0">${x.map(b=>`<li><span>${esc(b.nome)}<br><small>${esc(b.repo.path)}</small></span>${b.so_aqui?`<span class="num">${n(b.so_aqui)} ${b.so_aqui===1?"commit":"commits"}</span>`:""}</li>`).join("")}</ul>`;
+  const nome=`${n(l.length)} ${l.length===1?"branch":"branches"}`;
+  D.innerHTML=`<h2 id="dlg-t">Excluir ${nome}?</h2><p>Só as cópias locais. As branches do servidor e os arquivos das pastas não mudam.</p>
+  ${risco.length?`<h3 class="sinal">Têm commits que podem se perder</h3><p>Eles não estão na branch principal, em nenhuma branch remota nem em tags. O histórico guarda o comando para recriar a branch, mas ele só funciona até o Git limpar esses commits.</p>${ul(risco)}`:""}
+  ${seg.length?`<h3>Nada se perde</h3><p>Os commits continuam em outro lugar.</p>${ul(seg)}`:""}
+  <div class="acoes"><button class="bt" id="nao" autofocus>Voltar</button><button class="bt forte" id="sim">Excluir ${nome}</button></div>`;
+  D.showModal(); $("#nao").onclick=()=>D.close();
+  $("#sim").onclick=()=>{D.close();tentar(async()=>{await api("excluir-branches",{ids:l.map(b=>b.id)});br.clear();await carregar()})};
+}
 function processos(L){
   const P=E.processos;
   const topo=`<div class="lista-topo"><h2>Processos esquecidos</h2><button class="bt" id="medir" ${P.medindo?"disabled":""}>${P.medindo?"Medindo…":"Medir de novo"}</button></div>
@@ -351,14 +414,15 @@ function historico(L){
   const data=d=>d.split("-").reverse().join("/"), feitos=H.itens.filter(i=>i.liberado>0).length;
   L.innerHTML=`<div class="lista-topo"><h2>Já limpo</h2></div><div class="total"><h2 class="grande">${tam(H.total)} limpos</h2>${H.total_docker?`<p><b>Mais ${tam(H.total_docker)} dentro do Docker</b>, que só voltam ao Windows quando o disco dele é compactado.</p>`:""}<p>${n(feitos)} ${feitos===1?"exclusão":"exclusões"} desde ${data(H.itens.at(-1).quando.slice(0,10))}. O que foi para a Lixeira só entra no total quando você a esvazia pelo Cleaner.</p></div>`+
     Object.entries(dias).map(([d,l])=>`<h3 class="dia"><span>${data(d)}</span><span class="num">${tam(l.reduce((a,i)=>a+(i.docker?0:i.liberado),0))}</span></h3>`+
-    l.map(i=>`<article class="item"><span class="num">${i.processo?"":tam(i.liberado)}</span><div class="info"><h3>${i.docker?"Docker: ":""}${esc(i.titulo)}</h3><p>${SIT[i.situacao]||""} às ${i.quando.slice(11,16)}${i.liberado||i.processo?"":`, item de ${tam(i.tamanho)}`}${i.detalhe?`: ${esc(i.detalhe)}`:""}.</p>${i.local?`<p class="caminho">${esc(i.local)}${i.locais>1?` e mais ${n(i.locais-1)}`:""}</p>`:""}</div></article>`).join("")).join("");
+    l.map(i=>`<article class="item"><span class="num">${i.processo||i.git?"":tam(i.liberado)}</span><div class="info"><h3>${i.docker?"Docker: ":i.git?"Branch ":""}${esc(i.titulo)}</h3><p>${i.git?i.situacao==="excluido"?"Branch excluída":"Branch não excluída":SIT[i.situacao]||""} às ${i.quando.slice(11,16)}${i.liberado||i.processo||i.git?"":`, item de ${tam(i.tamanho)}`}${i.detalhe?`: ${esc(i.detalhe)}`:""}.</p>${i.local?`<p class="caminho">${esc(i.local)}${i.locais>1?` e mais ${n(i.locais-1)}`:""}</p>`:""}${i.restaurar?`<p class="caminho">Para recriar, enquanto o Git ainda guardar os commits:</p><code style="user-select:all">${esc(i.restaurar)}</code>`:""}</div></article>`).join("")).join("");
 }
 function encerrar(){
   const ir=()=>tentar(async()=>{await api("encerrar",{});clearTimeout(relogio);
     document.body.innerHTML=`<div class="fim"><h1>Cleaner encerrado</h1><p>Para usar de novo, abra o Cleaner pela área de trabalho.</p></div>`;window.close()});
-  if(!vao.size&&!E?.ocupado) return ir();
+  const marcados=vao.size+br.size;
+  if(!marcados&&!E?.ocupado) return ir();
   const D=$("#dlg");
-  D.innerHTML=`<h2 id="dlg-t">Encerrar o Cleaner?</h2><p>${E.ocupado?"A leitura em andamento será interrompida.":`Você marcou ${n(vao.size)} ${vao.size===1?"item":"itens"} para excluir e ainda não confirmou. Nada será apagado e a marcação se perde.`}</p>
+  D.innerHTML=`<h2 id="dlg-t">Encerrar o Cleaner?</h2><p>${E.ocupado?"A leitura em andamento será interrompida.":`Você marcou ${n(marcados)} ${marcados===1?"item":"itens"} para excluir e ainda não confirmou. Nada será apagado e a marcação se perde.`}</p>
   <div class="acoes"><button class="bt" id="nao" autofocus>Voltar</button><button class="bt forte" id="sim">Encerrar</button></div>`;
   D.showModal(); $("#nao").onclick=()=>D.close(); $("#sim").onclick=()=>{D.close();ir()};
 }
@@ -368,6 +432,7 @@ function lista(){
     const p=E.progresso, b=E.busca;
     const [num,txt]=E.ocupado==="buscando"?[b?tam(b.bytes):"Quase lá",b?`${n(b.lidos)} arquivos lidos. ${b.etapa}.`:"Organizando as sugestões."]
       :E.ocupado==="docker"?["Docker","Só leitura. Leva alguns segundos."]
+      :E.ocupado==="git"?[`${n(E.git.busca[1])} ${E.git.busca[1]===1?"repositório":"repositórios"}`,`${n(E.git.busca[0])} pastas olhadas. Só leitura.`]
       :[`${p[0]} de ${p[1]}`,"Só o que você aprovou. Cada item é conferido de novo antes de sair."];
     // monta uma vez e depois só troca os números, para a barra não recomeçar
     if(L.querySelector(".andando")?.dataset.tipo!==E.ocupado) L.innerHTML=`<div class="andando" data-tipo="${E.ocupado}"><span class="grande"></span><p class="txt"></p><div class="trilho"><i class="${E.ocupado==="excluindo"?"fixo":""}"></i></div>${E.ocupado==="buscando"?`<p>Leva um ou dois minutos. Nada está sendo apagado, e você pode voltar ao início enquanto isso.</p>`:""}</div>`;
@@ -376,6 +441,7 @@ function lista(){
     return}
   if(aba==="processos") return processos(L);
   if(aba==="docker"){docker(L);L.querySelectorAll("details").forEach(d=>d.open=abertos.includes(d.dataset.id));return}
+  if(aba==="git") return git(L,abertos.includes("sem-ramos"));
   if(aba==="historico"){if(H?.itens.length) return historico(L); aba="tudo"}
   if(aba==="avisos"){L.innerHTML=`<div class="lista-topo"><h2>Fora do alcance do app</h2></div>`+E.avisos.map(a=>`<article class="item"><span class="num">${tam(a.tamanho)}</span><div class="info"><h3>${esc(a.nome)}</h3><p>${esc(a.texto)}</p><p class="caminho">${esc(a.path)}</p></div></article>`).join("");return}
   if(!E.quando){L.innerHTML=`<div class="vazio"><h2>Nenhuma varredura feita ainda</h2><p>A varredura só lê a sua pasta de usuário e a Lixeira. Nada é apagado sem a sua aprovação.</p></div>`;return}
@@ -404,10 +470,16 @@ function revisar(){
   $("#sim").onclick=()=>{const definitivo=!!$("#vez")?.checked;D.close();
     tentar(async()=>{await api("excluir",{busca_id:E.busca_id,aprovados:Object.fromEntries(l.map(i=>[i.id,i.tamanho])),definitivo});vao.clear();await carregar()})};
 }
+const lerGit=()=>tentar(async()=>{await api("git",{});await carregar()});
+// abas que só são lidas quando você abre
+const lerAba=()=>{if(E.ocupado) return; if(aba==="docker"&&!E.docker.lido) lerDocker(); if(aba==="git"&&!E.git.lido) lerGit()};
+const visivel=x=>{const f=filtro.trim().toLowerCase();return !f||(x.repo.path+"\n"+x.nome).toLowerCase().includes(f)};
+const refazerRepos=()=>{const a=!!$("#repos details")?.open;$("#repos").innerHTML=reposHtml();ligarRepos(a)};
+document.addEventListener("input",ev=>{if(ev.target.id==="filtro"){filtro=ev.target.value;refazerRepos()}});
 const lerDocker=()=>tentar(async()=>{await api("docker",{});await carregar()});
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("button"); if(!b||!E) return; const d=b.dataset;
-  if(d.aba){aba=d.aba;limite=200;navega();lista();$(`[data-aba=${aba}]`)?.focus(); if(aba==="docker"&&!E.docker.lido&&!E.ocupado) lerDocker()}
+  if(d.aba){aba=d.aba;limite=200;topo();navega();lista();$(`[data-aba=${aba}]`)?.focus();lerAba()}
   else if(d.abrir) tentar(()=>api("abrir",{id:d.abrir}));
   else if(d.excluir||d.manter){
     const id=d.excluir||d.manter, i=todos().find(x=>x.id===id), tipo=d.excluir?"excluir":"manter";
@@ -421,15 +493,18 @@ document.addEventListener("click",ev=>{
   else if(d.matar) matar(+d.matar,d.criado);
   else if(b.id==="medir") tentar(async()=>{await api("processos",{});await carregar()});
   else if(b.id==="ler-docker") lerDocker();
+  else if(b.id==="ler-git") lerGit();
+  else if(d.ramo){br.delete(d.ramo)||br.add(d.ramo);topo();refazerRepos();$(`[data-ramo="${d.ramo}"]`)?.focus()}
+  else if(d.repo){ramos().filter(x=>x.repo.path===d.repo&&x.incorporada&&visivel(x)).forEach(x=>br.add(x.id));topo();refazerRepos()}
   else if(b.id==="bloco-docker"){E.docker.itens.filter(i=>i.cat==="docker_imagem"&&!i.mantido).forEach(i=>vao.add(i.id));topo();lista()}
   else if(b.id==="bloco"){visiveis().forEach(i=>vao.add(i.id));topo();lista()}
   else if(b.id==="mais"){limite+=200;lista()}
-  else if(b.id==="limpar"){vao.clear();topo();lista()}
-  else if(b.id==="revisar") revisar();
+  else if(b.id==="limpar"){(aba==="git"?br:vao).clear();topo();lista()}
+  else if(b.id==="revisar") aba==="git"?revisarRamos():revisar();
   else if("encerrar" in d) encerrar();
   else if(b.id==="voltar") ir("inicio");
   else if(d.temaPara) tentar(async()=>{await api("tema",{tema:d.temaPara});E.tema=d.temaPara;desenhar()});
-  else if("ver" in d){if(d.ver) aba=d.ver; limite=200; ir("varredura"); if(aba==="docker"&&!E.docker.lido&&!E.ocupado) lerDocker()}
+  else if("ver" in d){if(d.ver) aba=d.ver; limite=200; ir("varredura");lerAba()}
   else if("varrer" in d) tentar(async()=>{await api("buscar",{});vao.clear();aba="tudo";tela="varredura";scrollTo(0,0);await carregar()});
 });
 carregar();

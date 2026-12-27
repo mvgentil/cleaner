@@ -5,6 +5,7 @@ Gerenciador de armazenamento para Windows. Ele procura arquivos e pastas que pod
 - **Início:** espaço livre, discos da máquina, quanto pode sair e quanto já foi limpo.
 - **Varredura:** logs, temporários, caches, dependências de projetos, downloads parados, duplicados e arquivos grandes.
 - **Docker:** cache de build, contêineres parados, imagens e volumes sem uso.
+- **Branches do Git:** encontra seus repositórios, mostra as branches locais de cada um e exclui as que você escolher.
 - **Processos esquecidos:** programas presos em loop, gravando no disco ou usando o processador sem parar.
 - **Histórico:** tudo o que já foi excluído e o total em GB.
 
@@ -54,12 +55,13 @@ Feche o Cleaner e apague a pasta do projeto, o atalho e, se não quiser guardar 
 - Arquivos pessoais vão para a Lixeira por padrão. Caches e temporários são apagados de vez.
 - Atalhos de pasta (links e junções) nunca são seguidos.
 - No Docker, nada que esteja em uso é forçado a sair. Volumes podem guardar bancos de dados: confira antes.
+- No Git, só branches locais são excluídas. A principal e as que estão abertas ficam bloqueadas, e o app avisa quando há commits que podem se perder. O histórico guarda o comando para recriar cada branch, que funciona até o Git limpar os commits dela.
 - Processos do Windows não podem ser encerrados, exceto terminais e comandos.
 - O programa funciona só na sua máquina e não envia dados.
 
 Mesmo assim, confira cada item antes de aprovar: o que é apagado de vez não volta.
 
-**Limites:** a varredura olha apenas a sua pasta de usuário. O espaço liberado dentro do Docker só volta ao Windows depois de compactar o disco dele; a aba Docker mostra como.
+**Limites:** a varredura e a busca de repositórios olham apenas a sua pasta de usuário, sem o OneDrive. A de repositórios também pula `AppData` e o conteúdo de pastas ocultas. O espaço liberado dentro do Docker só volta ao Windows depois de compactar o disco dele; a aba Docker mostra como.
 
 ## Desenvolvimento
 
@@ -80,6 +82,7 @@ No modo `--sem-janela` o app é o de verdade: ele lê o seu disco e exclui o que
 | `src/buscador.py` | Regras da varredura |
 | `src/exclusao.py` | Conferência e exclusão |
 | `src/docker_app.py` | Leitura e limpeza do Docker |
+| `src/branches.py` | Repositórios e branches do Git |
 | `src/processos.py` | Processos esquecidos |
 | `src/windows.py` | Lixeira, discos, tema e janela |
 | `assets/icone.ico` | Ícone |

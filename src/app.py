@@ -13,6 +13,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import branches
 import docker_app
 import exclusao
 import processos
@@ -35,7 +36,7 @@ class App:
         self.protegidos = [AQUI, PROGRAMA, self.dados]
         self.trava = threading.Lock()
         self.token = secrets.token_urlsafe(24)
-        self.ocupado = None      # None, "buscando", "docker" ou "excluindo"
+        self.ocupado = None      # None, "buscando", "docker", "git" ou "excluindo"
         self.busca = None
         self.erro = ""
         self.resultado = None    # último lote excluído
@@ -44,6 +45,8 @@ class App:
         self.fechar_janela = None
         self.processos = {"medindo": False, "quando": 0, "vistos": 0, "erro": "", "itens": []}
         self.docker = {"lido": False, "erro": "", "itens": [], "presos": [], "usado": 0, "arquivo": 0, "disco": ""}
+        self.git = {"lido": False, "erro": "", "repos": []}
+        self.git_busca = [0, 0]  # pastas olhadas e repositórios achados
         self.historico = self._ler_historico()
         ultima = self._ler("ultima_busca.json", {})
         self.itens = ultima.get("itens", [])
@@ -79,6 +82,7 @@ class App:
         """Do mais novo para o mais antigo. A Lixeira só conta quando é esvaziada."""
         itens = [{"quando": h["quando"], "titulo": h["titulo"], "situacao": h["situacao"], "detalhe": h["detalhe"],
                   "tamanho": h["tamanho"], "liberado": liberado(h), "docker": h.get("onde") == "docker", "processo": h.get("onde") == "processo",
+                  "git": h.get("onde") == "git", "restaurar": h.get("restaurar", ""),
                   "local": (h["paths"] or [""])[0],
                   "locais": len(h["paths"])} for h in reversed(self.historico)]
         return {"total": sum(i["liberado"] for i in itens if not i["docker"]),
@@ -178,6 +182,57 @@ class App:
         except Exception as e:
             self.erro = f"A leitura do Docker parou: {e}"
         finally:
+            self.ocupado = None
+
+    def ler_git(self):
+        self._ocupar("git")
+        self.git_busca, self.resultado = [0, 0], None
+        threading.Thread(target=self._ler_git, daemon=True).start()
+
+    def _ler_git(self):
+        def avisar(pastas, repos):
+            self.git_busca = [pastas, repos]
+        try:
+            self.git = branches.ler(self.casa, [os.path.join(self.casa, "OneDrive")], avisar)
+        except Exception as e:
+            self.erro = f"A busca de repositórios parou: {e}"
+        finally:
+            self.ocupado = None
+
+    def excluir_branches(self, ids):
+        """Só aceita ids da última leitura. O id inclui o commit, então muda se a branch andar."""
+        self._ocupar("excluindo")
+        try:
+            if not isinstance(ids, list) or not ids:
+                raise ValueError("Nenhuma branch aprovada.")
+            lote = [(r["path"], [b for b in r["branches"] if b["id"] in ids and not b["presa"]])
+                    for r in self.git["repos"]]
+            lote = [(r, bs) for r, bs in lote if bs]
+            if sum(len(bs) for _, bs in lote) != len(ids):
+                raise ValueError("Uma branch aprovada mudou. Revise as aprovações.")
+        except Exception:
+            self.ocupado = None
+            raise
+        self.progresso, self.resultado = [0, len(ids)], None
+        threading.Thread(target=self._excluir_branches, args=(lote,), daemon=True).start()
+
+    def _excluir_branches(self, lote):
+        saida = []
+        try:
+            for repo, bs in lote:
+                for b, sit, det in branches.excluir(repo, bs):
+                    titulo = f"{b['nome']} em {os.path.basename(repo)}"
+                    saida.append({"titulo": titulo, "situacao": sit, "detalhe": det})
+                    self._registrar({"quando": time.strftime("%Y-%m-%d %H:%M:%S"), "situacao": sit, "detalhe": det,
+                                     "titulo": titulo, "tamanho": 0, "liberado": 0, "paths": [repo], "onde": "git",
+                                     "restaurar": branches.restaurar(repo, b) if sit == "excluido" else ""})
+                    self.progresso[0] += 1
+                novo = branches.ler_repo(repo)
+                self.git = {**self.git, "repos": [novo if r["path"] == repo else r for r in self.git["repos"]]}
+        except Exception as e:
+            self.erro = f"A exclusão parou: {e}"
+        finally:
+            self.resultado = {"git": True, "itens": saida}
             self.ocupado = None
 
     def _buscar(self):
@@ -286,6 +341,7 @@ class App:
             "erro": self.erro, "quando": self.quando, "busca_id": self.busca_id, "categorias": CATEGORIAS,
             "docker": {**self.docker, "categorias": docker_app.CATEGORIAS, "itens": [] if self.ocupado else [
                 {**i, "mantido": i["id"] in self.mantidos} for i in self.docker["itens"]]},
+            "git": {**self.git, "busca": self.git_busca, "repos": [] if self.ocupado else self.git["repos"]},
             "busca": b and {"etapa": b.etapa, "lidos": b.lidos, "bytes": b.bytes},
             "progresso": self.progresso, "resultado": self.resultado, "avisos": self.avisos,
             "itens": [] if self.ocupado else [
@@ -349,6 +405,10 @@ def servidor(app, porta):
                     app.buscar()
                 elif self.path == "/api/docker":
                     app.ler_docker()
+                elif self.path == "/api/git":
+                    app.ler_git()
+                elif self.path == "/api/excluir-branches":
+                    app.excluir_branches(c["ids"])
                 elif self.path == "/api/processos":
                     app.medir_processos()
                 elif self.path == "/api/encerrar-processo":

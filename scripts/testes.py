@@ -5,7 +5,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import app as modulo
-import buscador, docker_app, exclusao, processos, windows as win
+import branches, buscador, docker_app, exclusao, processos, windows as win
 
 VELHO = time.time() - 90 * 86400
 
@@ -276,7 +276,85 @@ class Processos(unittest.TestCase):
                 f.wait()
 
 
-class Api(Base):
+class RepoFalso:
+    """Repositórios de verdade em pasta temporária, sem depender da configuração do usuário."""
+    def git(self, repo, *a):
+        amb = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, env=amb,
+                              check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+
+    def commit(self, repo, msg):
+        self.git(repo, "commit", "-q", "--allow-empty", "-m", msg)
+
+    def repo(self, rel):
+        r = os.path.join(self.casa, rel)
+        os.makedirs(r)
+        self.git(r, "init", "-q", "-b", "main")
+        self.commit(r, "início")
+        return r
+
+    def ramo(self, repo, nome, commits=0):
+        self.git(repo, "switch", "-q", "-c", nome)
+        for k in range(commits):
+            self.commit(repo, f"{nome} {k}")
+        self.git(repo, "switch", "-q", "main")
+
+    def nomes(self, repo):
+        return set(self.git(repo, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").split())
+
+
+class Branches(RepoFalso, Base):
+    def ler(self, repo):
+        r = branches.ler_repo(repo)
+        self.assertEqual(r["erro"], "")
+        return {b["nome"]: b for b in r["branches"]}
+
+    def test_acha_repositorios_sem_repetir_worktree(self):
+        a = self.repo(r"Dev\a"); dentro = self.repo(r"Dev\a\sub"); oculto = self.repo(".dotfiles")
+        self.repo(r"AppData\Local\x"); self.repo(r".ferramenta\copia"); self.repo(r"Dev\a\node_modules\m")
+        os.makedirs(os.path.join(a, "quebrado", ".git"))
+        self.ramo(a, "outra"); self.git(a, "worktree", "add", "-q", os.path.join(self.casa, r"Dev\0"), "outra")
+        r = branches.ler(self.casa)
+        self.assertEqual({x["path"] for x in r["repos"]}, {a, dentro, oculto})
+        b = next(x for x in r["repos"] if x["path"] == a)["branches"]
+        self.assertEqual({x["nome"]: x["presa"] for x in b}, {"main": "atual", "outra": "worktree"})
+
+    def test_diz_o_que_se_perde(self):
+        a = self.repo("a")
+        self.ramo(a, "incorporada"); self.ramo(a, "só/aqui", 2)
+        self.ramo(a, "enviada", 1); self.git(a, "update-ref", "refs/remotes/origin/enviada", "enviada")
+        self.git(a, "branch", "gemea", "só/aqui")  # a outra cópia local não conta, porque pode sair junto
+        self.git(a, "switch", "-q", "incorporada")
+        b = self.ler(a)
+        self.assertEqual(b["main"]["presa"], "principal")
+        self.assertEqual({k: (v["incorporada"], v["so_aqui"]) for k, v in b.items() if not v["presa"]},
+                         {"só/aqui": (False, 2), "gemea": (False, 2), "enviada": (False, 0)})
+
+    def test_remota_excluida(self):
+        a = self.repo("a"); self.ramo(a, "x", 1)
+        for k, v in (("remote.origin.url", "nada"), ("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"),
+                     ("branch.x.remote", "origin"), ("branch.x.merge", "refs/heads/x")):
+            self.git(a, "config", k, v)
+        x = self.ler(a)["x"]
+        self.assertEqual((x["remota"], x["remota_sumiu"], x["so_aqui"]), ("origin/x", True, 1))
+
+    def test_exclui_so_a_aprovada_e_da_para_recriar(self):
+        a = self.repo("com 'aspas'"); self.ramo(a, "a;$b'c", 1); self.ramo(a, "fica")
+        b = self.ler(a)["a;$b'c"]
+        self.assertEqual([x[1:] for x in branches.excluir(a, [b])], [("excluido", "")])
+        self.assertEqual(self.nomes(a), {"main", "fica"})
+        subprocess.run(["powershell", "-NoProfile", "-Command", branches.restaurar(a, b)], check=True, capture_output=True)
+        self.assertEqual(self.ler(a)["a;$b'c"]["sha"], b["sha"])
+
+    def test_recusa_o_que_mudou_ou_esta_em_uso(self):
+        a = self.repo("a"); self.ramo(a, "andou"); self.ramo(a, "aberta")
+        b = self.ler(a)
+        self.git(a, "switch", "-q", "andou"); self.commit(a, "novo"); self.git(a, "switch", "-q", "aberta")
+        self.assertEqual([x[1] for x in branches.excluir(a, [b["andou"], b["aberta"], b["main"]])], ["recusado"] * 3)
+        self.assertEqual(self.nomes(a), {"main", "andou", "aberta"})
+
+
+class Api(RepoFalso, Base):
     def setUp(self):
         super().setUp()
         for alvo, valor in (("item_lixeira", lambda u: None), ("avisos", lambda c: [])):
@@ -354,6 +432,22 @@ class Api(Base):
         self.assertEqual(e["resultado"]["docker"], 14)
         h = self.pedir("/api/historico")[1]
         self.assertEqual((h["total"], h["total_docker"]), (0, 14))
+
+    def test_branches_pela_api(self):
+        a = self.repo(r"Dev\a"); self.ramo(a, "sai", 1); self.ramo(a, "fica")
+        self.pedir("/api/git", {}); e = self.esperar()
+        b = {x["nome"]: x["id"] for x in e["git"]["repos"][0]["branches"]}
+        self.assertEqual(self.nomes(a), {"main", "sai", "fica"})  # ler não apaga
+        for ids in ([], ["x"], [b["main"]], [b["sai"], "x"], "x"):
+            self.assertEqual(self.pedir("/api/excluir-branches", {"ids": ids})[0], 400)
+        self.assertEqual(self.pedir("/api/excluir-branches", {"ids": [b["sai"]]})[0], 200)
+        e = self.esperar()
+        self.assertEqual([i["situacao"] for i in e["resultado"]["itens"]], ["excluido"])
+        self.assertEqual({x["nome"] for x in e["git"]["repos"][0]["branches"]}, {"main", "fica"})
+        self.assertEqual(self.nomes(a), {"main", "fica"})
+        h = self.pedir("/api/historico")[1]
+        self.assertEqual((h["total"], h["itens"][0]["git"]), (0, True))
+        self.assertIn("branch 'sai'", h["itens"][0]["restaurar"])
 
     def test_tema_fica_salvo(self):
         self.assertEqual(self.pedir("/api/tema", {"tema": '"><script>'})[0], 400)
